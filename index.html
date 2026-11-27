@@ -11427,7 +11427,7 @@ function parseCSV(s){s=String(s);var rows=[],row=[],f="",q=false,n=s.length;for(
 function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function addDays(iso,n){var p=iso.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function initDeck(){var text=state.custom||builtinCsv;deck=parseCSV(text);deckMap={};for(var i=0;i<deck.length;i++){deckMap[deck[i].w]=deck[i];}}
-function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove("show");},2600);}
+function toast(msg,ms){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove("show");},ms||2600);}
 var t2sMap=null;
 function hasCJK(s){return /[\u4e00-\u9fff]/.test(String(s||""));}
 function toSimp(s){if(!t2sMap){var el=$("t2sData");var parts=(el&&el.textContent?el.textContent:"").split("\n");t2sMap={};if(parts.length>=2){var TT=parts[0],SS=parts[1];for(var i=0;i<TT.length;i++){var c=TT.charAt(i);if(!(c in t2sMap))t2sMap[c]=SS.charAt(i)||c;}}}s=String(s||"");s=s.replace(/顯著/g,"\u0001").replace(/著名/g,"\u0002").replace(/著作/g,"\u0003").replace(/著稱/g,"\u0004").replace(/卓著/g,"\u0005").replace(/土著/g,"\u0006").replace(/名著/g,"\u0007").replace(/訊號/g,"\u0008");var out="";for(var j=0;j<s.length;j++){var ch=s.charAt(j);out+=t2sMap[ch]?t2sMap[ch]:ch;}return out.replace(/\u0001/g,"显著").replace(/\u0002/g,"著名").replace(/\u0003/g,"著作").replace(/\u0004/g,"著称").replace(/\u0005/g,"卓著").replace(/\u0006/g,"土著").replace(/\u0007/g,"名著").replace(/\u0008/g,"信号");}
@@ -11706,6 +11706,9 @@ function setMicUI(on){var b=document.querySelector(".micx");if(!b)return;if(on){
 var recFinal="",recInterim="",recHadSpeech=false,recRestarts=0,recSilT=null,recMaxT=null;
 var REC_SIL_AFTER=6000,REC_SIL_FIRST=15000,REC_MAX_MS=60000;
 var REC_SIL_DONE=2000;
+var MIC_BLOCKED_MSG="🎤 麥克風權限被封鎖：請在瀏覽器允許麥克風（網址列鎖頭圖示）；Teams 內建分頁請按右上方「在瀏覽器中開啟」改用 Chrome／Edge";
+var micEnvWarned=false;
+
 function recJoined(){return (recFinal+" "+recInterim).replace(/\s+/g," ").trim();}
 function clearRecTimers(){if(recSilT){clearTimeout(recSilT);recSilT=null;}if(recMaxT){clearTimeout(recMaxT);recMaxT=null;}}
 function recCoverage(){
@@ -11763,6 +11766,7 @@ try{if(r)r.stop();}catch(e){}
 }
 function startRec(){
 if(!SR){toast("此瀏覽器不支援語音辨識，請改用 Chrome／Edge");return;}
+if(!micEnvWarned&&/Teams/i.test(navigator.userAgent||"")){micEnvWarned=true;toast("Teams 內建分頁無法使用麥克風錄音：請改用 Chrome／Edge 開啟本頁",6000);}
 if(recActive){finishRec();return;}
 var zhMode=/^zh/i.test(micLangVar);
 if(!curSent&&!(zhMode&&(curSentZh||curMeanZh))){toast("此卡無例句");return;}
@@ -11785,6 +11789,13 @@ armRecSil();
 rec.onerror=function(ev){
 var err=(ev&&ev.error)?ev.error:"";
 if(err==="no-speech"||err==="aborted")return;
+if(err==="not-allowed"||err==="service-not-allowed"||err==="audio-capture"){
+toast(MIC_BLOCKED_MSG,6000);
+if(recActive){recActive=false;setMicUI(false);clearRecTimers();}
+var r0=rec;rec=null;
+try{if(r0)r0.stop();}catch(e2){}
+return;
+}
 toast("語音辨識："+err);
 };
 rec.onend=function(){
