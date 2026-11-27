@@ -76,6 +76,22 @@ h1{font-size:24px}
 .modal h2{margin-bottom:10px}
 .modal h3{margin:12px 0 4px;color:#93c5fd}
 .modal .cl{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:700}
+.micbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;padding:8px 14px;font-weight:700;background:rgba(16,185,129,.22);border:1px solid rgba(16,185,129,.55);color:#6ee7b7;flex:none;font-size:14px}
+.micbtn:hover{background:rgba(16,185,129,.35)}
+.micbtn.rec{background:rgba(239,68,68,.8);border-color:#ef4444;color:#fff;animation:micblink .9s infinite}
+@keyframes micblink{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.75)}50%{box-shadow:0 0 0 10px rgba(239,68,68,0)}}
+.exrow{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.exrow .sentwrap{flex:1;min-width:180px}
+.miclangx{font:inherit;font-size:12px;padding:5px 7px;border-radius:9px;background:#1a2038;color:var(--ink);border:1px solid var(--line);flex:none;max-width:74px}
+.w-ok{color:#34d399;font-weight:600}
+.w-bad{color:#f87171;text-decoration:underline dashed #ef4444;text-underline-offset:3px}
+.w-x{color:#f87171;text-decoration:underline dashed #ef4444;text-underline-offset:3px;opacity:.85}
+.coach{width:100%;border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:none;flex-direction:column;gap:6px;background:rgba(10,14,26,.6);font-size:13px;line-height:1.5;flex:none}
+.coach.on{display:flex}
+.rec-text{color:#cdd6ff}
+.score-line{font-weight:700;color:#fcd34d}
+.marked{font-size:14px;line-height:1.65}
+.verdict{color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;transition:.25s;background:#222a4a;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:13px;z-index:60;pointer-events:none;max-width:90vw}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{text-align:center;font-size:11px;color:var(--mut);padding:8px}
@@ -145,6 +161,12 @@ footer{text-align:center;font-size:11px;color:var(--mut);padding:8px}
    <div class="face back" id="faceBack">
     <div class="bword" id="cardWord2">—</div>
     <div class="entry" id="cardEntry"></div>
+    <div class="coach" id="coachPanel">
+     <div class="rec-text" id="recText"></div>
+     <div class="marked" id="markedSent"></div>
+     <div class="score-line" id="scoreLine"></div>
+     <div class="verdict" id="coachVerdict"></div>
+    </div>
     <div class="row2"><button class="speak" id="btnSpeakSent">🔊 例句發音</button><button class="speak" id="btnSpeakYue" title="粵語讀出例句中文（無例句時讀意思）">🔊 粵</button><button class="speak" id="btnSpeakPutong" title="普通話讀出例句中文（無例句時讀意思）">🔊 普</button></div>
     <div class="tap" style="width:100%;text-align:center">點按背面空白處可翻回正面；選評分繼續下一張</div>
     <div class="ratings">
@@ -207,6 +229,8 @@ footer{text-align:center;font-size:11px;color:var(--mut);padding:8px}
   <p style="text-align:center;margin-top:16px">
    <button id="btnTestTTS">🔊 試聽</button>
    <button id="btnSaveSettings">儲存</button>
+      <button id="btnExport">📦 匯出進度</button>
+   <button id="btnImport">📥 匯入進度</button>
    <button id="btnCloseSettings">關閉</button>
   </p>
  </div>
@@ -234,6 +258,7 @@ footer{text-align:center;font-size:11px;color:var(--mut);padding:8px}
  </div>
 </div>
 <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
 <script type="text/csv" id="builtinCsv">英文生字,生字資料
 A be followed by B,"v. 接著，隨後，緊隨其後 【變化】follows, following, followed 【例句】The meeting will be followed by a networking reception. 會議後將會舉辦一個社交活動。"
 a complete line of,"adj./n. 完整系列產品/服務 【變化】more complete, most complete; complete lines 【搭配】此片語後方常接複數名詞，表示「全系列的產品」，例如 'a complete line of cosmetics' (全系列化妝品) 或 'a complete line of household appliances' (全系列家電)。 【例句】We offer a complete line of office supplies, from pens to printers. 我們提供完整的辦公用品系列，從筆到印表機。"
@@ -11411,23 +11436,24 @@ function toSimp(s){if(!t2sMap){var el=$("t2sData");var parts=(el&&el.textContent
 var ttsSet=(function(){try{return JSON.parse(localStorage.getItem("toeicSRS_tts"))||{};}catch(e){return {};}})();
 ttsSet.src=ttsSet.src||"auto";ttsSet.key=ttsSet.key||"";ttsSet.url=ttsSet.url||"";ttsSet.voice=ttsSet.voice||"alloy";ttsSet.mac=ttsSet.mac||"Samantha";
 var audioEl=(typeof Audio!=="undefined")?new Audio():null;
+function ttsBase(){return (location.protocol==="http:"||location.protocol==="https:")?"":"http://127.0.0.1:8765";}
 function pickVoice(){try{var vs=speechSynthesis.getVoices();var prefs=[/Google US English/i,/Premium|Enhanced|Natural/i,/^(Samantha|Ava|Alex|Aaron|Zoe|Karen|Moira|Daniel)/i];for(var p=0;p<prefs.length;p++){for(var i=0;i<vs.length;i++){if(prefs[p].test(vs[i].name)&&/^en/i.test(vs[i].lang)){return vs[i];}}}for(var j=0;j<vs.length;j++){if(/en[-_]US/i.test(vs[j].lang)){return vs[j];}}}catch(e){}return null;}
 function speakBrowser(text,rate){if(!("speechSynthesis" in window)){toast("此瀏覽器不支援語音發音");return;}try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=rate||0.95;var v=pickVoice();if(v){u.voice=v;}speechSynthesis.speak(u);}catch(e){toast("語音播放失敗");}}
 function speakNet(text){if(!audioEl){speakBrowser(text,0.95);return;}try{audioEl.pause();audioEl.onerror=function(){audioEl.onerror=null;speakBrowser(text,0.95);};audioEl.src="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q="+encodeURIComponent(text.slice(0,200));audioEl.play().catch(function(){speakBrowser(text,0.95);});}catch(e){speakBrowser(text,0.95);}}
 function speakOpenAI(text){if(!ttsSet.key){toast("請先在 ⚙ 語音設定 填入 OpenAI API Key");return;}if(!audioEl){toast("此瀏覽器不支援音檔播放");return;}fetch("https://api.openai.com/v1/audio/speech",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+ttsSet.key},body:JSON.stringify({model:"gpt-4o-mini-tts",input:text,voice:ttsSet.voice||"alloy",response_format:"mp3"})}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.blob();}).then(function(b){audioEl.src=URL.createObjectURL(b);audioEl.play();}).catch(function(e){toast("OpenAI TTS 失敗："+e.message+"，改用內建語音");speakBrowser(text,0.95);});}
-function speakMac(text){if(!audioEl){speakNet(text);return;}try{audioEl.pause();audioEl.onerror=function(){audioEl.onerror=null;speakNet(text);};audioEl.src="http://127.0.0.1:8765/tts?q="+encodeURIComponent(text.slice(0,400))+"&v="+encodeURIComponent(ttsSet.mac||"Samantha");audioEl.play().catch(function(){speakNet(text);});}catch(e){speakNet(text);}}
+function speakMac(text){if(!audioEl){speakNet(text);return;}try{audioEl.pause();audioEl.onerror=function(){audioEl.onerror=null;speakNet(text);};audioEl.src=ttsBase()+"/tts?q="+encodeURIComponent(text.slice(0,400))+"&v="+encodeURIComponent(ttsSet.mac||"Samantha");audioEl.play().catch(function(){speakNet(text);});}catch(e){speakNet(text);}}
 function speak(text,rate){if(ttsSet.src==="openai"){speakOpenAI(text);}else if(ttsSet.src==="mac"){speakMac(text);}else if(ttsSet.src==="browser"){speakBrowser(text,rate);}else if(ttsSet.src==="custom"&&ttsSet.url){try{audioEl.src=ttsSet.url.replace("{q}",encodeURIComponent(text));audioEl.play();}catch(e){speakBrowser(text,rate);}}else{speakMac(text);}}
 function h32(s){var h=0;for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0;}return h%1000;}
 function setImg(w){var img=$("cardImg");var kw=w.replace(/[^\w\s\-]/g,"").trim().split(/\s+/).slice(0,2).join(",");var seed=encodeURIComponent(w.slice(0,24));if(!kw||w.length>30){img.onerror=null;img.src="https://picsum.photos/seed/"+seed+"/640/220";}else{img.onerror=function(){img.onerror=null;img.src="https://picsum.photos/seed/"+seed+"/640/220";};img.src="https://loremflickr.com/640/220/"+encodeURIComponent(kw)+"?lock="+h32(w);}}
 function enSentence(v){var i=v.search(/[\u2E80-\u9FFF\u3000-\u303F\uFF00-\uFFEF\uFF0C\u3002]/);return (i>=0?v.slice(0,i):v).trim();}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
 function renderEntry(e){if(!e)return '<div class="sub">（此卡無資料欄）</div>';var segs=String(e).split(/(?=【)/);var head=segs.shift()||"";var idx=head.search(/[\u4e00-\u9fff]/);var pos=idx>0?head.slice(0,idx).trim():"";var mean=idx>=0?head.slice(idx).trim():head.trim();var html="";if(pos||mean){html+='<div class="def">'+(pos?'<span class="pos">'+esc(pos)+"</span>":"")+esc(mean)+"</div>";}if(mean&&hasCJK(mean)){html+='<div class="simp">简：'+esc(toSimp(mean))+"</div>";}var order=["變化","搭配","例句"];var parts={};for(var i=0;i<segs.length;i++){var m=segs[i].match(/【([^】]+)】\s*([\s\S]*)$/);if(m)parts[m[1]]=m[2].trim();}
-for(var k=0;k<order.length;k++){var tag=order[k];var v=parts[tag];if(!v)continue;if(tag==="例句"){var en=enSentence(v);var zh=en&&v.indexOf(en)===0?v.slice(en.length).trim():v;html+='<div class="sect"><span class="tag">例句</span>'+'<span class="sent-en">'+esc(en)+"</span>"+(zh?' <span class="sent-zh">'+esc(zh)+"</span>":"")+"</div>";if(zh&&hasCJK(zh)){html+='<div class="simp">简：'+esc(toSimp(zh))+"</div>";}}else{html+='<div class="sect"><span class="tag">'+esc(tag)+"</span>"+esc(v)+"</div>";}}return html||'<div class="def">'+esc(e)+"</div>";}
+for(var k=0;k<order.length;k++){var tag=order[k];var v=parts[tag];if(!v)continue;if(tag==="例句"){var en=enSentence(v);var zh=en&&v.indexOf(en)===0?v.slice(en.length).trim():v;html+='<div class="sect exrow"><button class="micbtn micx" data-mic="1" title="朗讀例句，AI 教練評分">🎤</button><select class="miclangx" title="辨識語言"><option value="en-US">英文</option><option value="zh-CN">普通話</option><option value="zh-HK">廣東話</option></select><span class="sentwrap"><span class="tag">例句</span>'+'<span class="sent-en">'+esc(en)+"</span>"+(zh?' <span class="sent-zh">'+esc(zh)+"</span>":"")+"</span></div>";if(zh&&hasCJK(zh)){html+='<div class="simp">简：'+esc(toSimp(zh))+"</div>";}}else{html+='<div class="sect"><span class="tag">'+esc(tag)+"</span>"+esc(v)+"</div>";}}return html||'<div class="def">'+esc(e)+"</div>";}
 function ivFor(w,r){var s=state.sched[w];if(!s||!s.r){if(r==="again")return "本節重複";if(r==="easy")return "3天";return "1天";}var i=s.i||1,e=s.e;if(r==="again")return "本節重複";if(r==="hard")return Math.max(i+1,Math.round(i*1.2))+"天";if(r==="good")return Math.max(i+1,Math.round(i*e))+"天";return Math.max(i+1,Math.round(i*e*1.3))+"天";}
 function updateIntervals(w){var s=state.sched[w];$("ivA").textContent=ivFor(w,"again");$("ivH").textContent=ivFor(w,"hard");$("ivG").textContent=ivFor(w,"good");$("ivE").textContent=ivFor(w,"easy");}
 function renderCounts(){if(!session)return;$("cA").textContent=session.counts.again;$("cH").textContent=session.counts.hard;$("cG").textContent=session.counts.good;$("cE").textContent=session.counts.easy;}
 function updateStatus(){if(!session)return;var q=session.queue;var cur=Math.min(session.cur,q.length);$("posLabel").textContent="卡片 "+(q.length?cur:0)+" / "+q.length;var done=0;for(var k in session.done)done++;var pct=session.total?Math.round(done*100/session.total):0;$("progressFill").style.width=pct+"%";$("pctLabel").textContent=pct+"%";}
-function showCard(){var q=session.queue;if(session.cur>=q.length){finishSession();return;}var card=deckMap[q[session.cur]];if(!card){session.cur++;showCard();return;}flipped=false;$("card3d").classList.remove("flipped");$("cardWord").textContent=card.w;$("cardWord2").textContent=card.w;$("cardEntry").innerHTML=renderEntry(card.e);setImg(card.w);curSent=enSentenceFromEntry(card.e);$("btnSpeakSent").style.display=curSent?"inline-flex":"none";var segsM=String(card.e).split(/(?=【)/);var headM=segsM[0]||"";var iM=headM.search(/[\u4e00-\u9fff]/);curMeanZh=iM>=0?headM.slice(iM).trim():"";$("btnSpeakYue").style.display=curMeanZh?"inline-flex":"none";$("btnSpeakPutong").style.display=curMeanZh?"inline-flex":"none";$("frontZh").textContent=curMeanZh;$("frontZh").style.display=curMeanZh?"block":"none";$("frontSimp").textContent=curMeanZh?toSimp(curMeanZh):"";$("frontSimp").style.display=curMeanZh?"block":"none";$("btnSpeakYueF").style.display=curMeanZh?"inline-flex":"none";$("btnSpeakPutongF").style.display=curMeanZh?"inline-flex":"none";
+function showCard(){var q=session.queue;if(session.cur>=q.length){finishSession();return;}var card=deckMap[q[session.cur]];if(!card){session.cur++;showCard();return;}flipped=false;$("card3d").classList.remove("flipped");$("cardWord").textContent=card.w;$("cardWord2").textContent=card.w;$("cardEntry").innerHTML=renderEntry(card.e);resetCoach();var _ml=document.querySelector(".miclangx");if(_ml)_ml.value=micLangVar;setImg(card.w);curSent=enSentenceFromEntry(card.e);$("btnSpeakSent").style.display=curSent?"inline-flex":"none";var segsM=String(card.e).split(/(?=【)/);var headM=segsM[0]||"";var iM=headM.search(/[\u4e00-\u9fff]/);curMeanZh=iM>=0?headM.slice(iM).trim():"";$("btnSpeakYue").style.display=curMeanZh?"inline-flex":"none";$("btnSpeakPutong").style.display=curMeanZh?"inline-flex":"none";$("frontZh").textContent=curMeanZh;$("frontZh").style.display=curMeanZh?"block":"none";$("frontSimp").textContent=curMeanZh?toSimp(curMeanZh):"";$("frontSimp").style.display=curMeanZh?"block":"none";$("btnSpeakYueF").style.display=curMeanZh?"inline-flex":"none";$("btnSpeakPutongF").style.display=curMeanZh?"inline-flex":"none";
 var msZh=String(card.e).match(/【例句】\s*([\s\S]*?)(?:\s*【|$)/);
 var exFullZh=msZh?msZh[1]:"";
 var enPartZh=enSentence(exFullZh);
@@ -11449,8 +11475,8 @@ $("newLimit").addEventListener("change",function(){state.newLimit=+this.value;sa
 $("shuffleBox").addEventListener("change",function(){state.shuffle=this.checked;save();});
 $("btnSpeakWord").addEventListener("click",function(ev){ev.stopPropagation();var w=$("cardWord").textContent;if(w&&w!=="—")speak(w,0.92);});
 $("btnSpeakSent").addEventListener("click",function(ev){ev.stopPropagation();if(curSent)speak(curSent,0.9);});
-$("faceFront").addEventListener("click",function(ev){if(ev.target.closest("button"))return;flip(true);});
-$("faceBack").addEventListener("click",function(ev){if(ev.target.closest("button"))return;flip(false);});
+$("faceFront").addEventListener("click",function(ev){if(ev.target.closest("button,select,input,textarea"))return;flip(true);});
+$("faceBack").addEventListener("click",function(ev){if(ev.target.closest("button,select,input,textarea"))return;flip(false);});
 var rts=document.querySelectorAll(".rate");for(var i=0;i<rts.length;i++){rts[i].addEventListener("click",function(ev){ev.stopPropagation();rate(this.getAttribute("data-r"));});}
 $("btnHelp").addEventListener("click",function(){$("helpModal").classList.add("open");});
 function nav(d){if(!session)return;var t=session.cur+d;if(t<0){return;}if(t>=session.queue.length){finishSession();return;}session.cur=t;showCard();}
@@ -11461,11 +11487,112 @@ $("sideNext").addEventListener("click",function(){nav(1);});
 $("btnSettings").addEventListener("click",function(){$("ttsSrc").value=ttsSet.src;$("ttsKey").value=ttsSet.key;$("ttsUrl").value=ttsSet.url;$("ttsVoice").value=ttsSet.voice||"alloy";$("ttsMac").value=ttsSet.mac||"Samantha";$("settingsModal").classList.add("open");});
 $("btnCloseSettings").addEventListener("click",function(){$("settingsModal").classList.remove("open");});
 $("btnSaveSettings").addEventListener("click",function(){ttsSet.src=$("ttsSrc").value;ttsSet.key=$("ttsKey").value.trim();ttsSet.url=$("ttsUrl").value.trim();ttsSet.voice=$("ttsVoice").value;ttsSet.mac=$("ttsMac").value;try{localStorage.setItem("toeicSRS_tts",JSON.stringify(ttsSet));}catch(e){}$("settingsModal").classList.remove("open");toast("語音設定已儲存");});
+$("btnExport").addEventListener("click",function(){
+try{
+var data={sched:state.sched,custom:state.custom,newLimit:state.newLimit,shuffle:state.shuffle,micLang:micLangVar,tts:ttsSet};
+var b=new Blob([JSON.stringify(data)],{type:"application/json"});
+var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="toeic-srs-backup.json";document.body.appendChild(a);a.click();document.body.removeChild(a);
+toast("已匯出進度備份");
+}catch(e){toast("匯出失敗");}
+});
+$("btnImport").addEventListener("click",function(){$("importFile").click();});
+$("importFile").addEventListener("change",function(ev){
+var f=ev.target.files[0];if(!f)return;
+var rd=new FileReader();
+rd.onload=function(){
+try{
+var d=JSON.parse(String(rd.result));
+if(!d||typeof d.sched!=="object")throw new Error("bad");
+state.sched=d.sched||{};
+if(typeof d.custom==="string")state.custom=d.custom;
+if(d.newLimit!==undefined)state.newLimit=d.newLimit;
+if(d.shuffle!==undefined)state.shuffle=d.shuffle;
+save();initDeck();
+if(d.micLang){micLangVar=d.micLang;try{localStorage.setItem("micLang",micLangVar);}catch(e2){}}
+if(d.tts){ttsSet=d.tts;try{localStorage.setItem("toeicSRS_tts",JSON.stringify(ttsSet));}catch(e3){}}
+var sm=$("settingsModal");if(sm)sm.classList.remove("open");
+showHome();
+toast("已匯入進度");
+}catch(e){toast("匯入失敗：檔案格式不正確");}
+};
+rd.readAsText(f,"UTF-8");
+ev.target.value="";
+});
 $("btnTestTTS").addEventListener("click",function(){speak("The meeting will be followed by a networking reception.",0.95);});
-function speakZhLocal(text,v,fb){if(!audioEl){fb();return;}try{audioEl.pause();audioEl.onerror=function(){audioEl.onerror=null;fb();};audioEl.src="http://127.0.0.1:8765/tts?q="+encodeURIComponent(text.slice(0,300))+"&v="+encodeURIComponent(v);audioEl.play().catch(function(){fb();});}catch(e){fb();}}
-function speakZhGoogle(text,lang){if(!audioEl){speakZhBrowser(text,lang);return;}try{audioEl.pause();audioEl.onerror=function(){audioEl.onerror=null;speakZhBrowser(text,lang);};audioEl.src="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+lang+"&q="+encodeURIComponent(text.slice(0,200));audioEl.play().catch(function(){speakZhBrowser(text,lang);});}catch(e){speakZhBrowser(text,lang);}}
-function speakZhBrowser(text,lang){if(!("speechSynthesis" in window)){toast("此瀏覽器不支援語音");return;}try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang=lang;var vs=speechSynthesis.getVoices();var lang2=lang.toLowerCase();for(var i=0;i<vs.length;i++){var vl=(vs[i].lang||"").replace("_","-").toLowerCase();if(vl.indexOf(lang2)===0){u.voice=vs[i];break;}}speechSynthesis.speak(u);}catch(e){toast("語音播放失敗");}}
-function speakZh(text,dialect){var v=dialect==="yue"?"Sinji":"Tingting";var g=dialect==="yue"?"zh-HK":"zh-CN";speakZhLocal(text,v,function(){speakZhGoogle(text,g);});}
+var srvVoices=null,srvVoicesFailedAt=0;
+function fetchSrvVoices(){
+if(srvVoices)return Promise.resolve(srvVoices);
+if(srvVoicesFailedAt&&Date.now()-srvVoicesFailedAt<60000)return Promise.resolve(null);
+if(typeof fetch!=="function")return Promise.resolve(null);
+return fetch(ttsBase()+"/voices").then(function(r){return r.json();}).then(function(j){srvVoices=(j&&j.voices)?j.voices:[];return srvVoices;}).catch(function(){srvVoicesFailedAt=Date.now();return null;});
+}
+function pickSrvZhVoice(list,langWant,prefs,alts){
+if(!list||!list.length)return null;
+var i,j,k,a;
+for(i=0;i<prefs.length;i++){for(j=0;j<list.length;j++){if(list[j].lang===langWant&&prefs[i].test(list[j].name||""))return list[j].name;}}
+for(k=0;k<list.length;k++){if(list[k].lang===langWant)return list[k].name;}
+for(a=0;a<(alts||[]).length;a++){for(k=0;k<list.length;k++){if(list[k].lang===alts[a])return list[k].name;}}
+return null;
+}
+function speakZhLocal(text,v,fb){
+if(!audioEl){fb();return;}
+var done=false;var fin=function(){if(done)return;done=true;fb();};
+try{
+audioEl.pause();
+audioEl.onerror=function(){audioEl.onerror=null;fin();};
+audioEl.src=ttsBase()+"/tts?q="+encodeURIComponent(text.slice(0,300))+"&v="+encodeURIComponent(v);
+audioEl.play().catch(function(){fin();});
+}catch(e){fin();}
+}
+function speakZhGoogle(text,lang){
+if(!audioEl)return;
+try{
+audioEl.pause();
+audioEl.onerror=null;
+audioEl.src="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+lang+"&q="+encodeURIComponent(text.slice(0,200));
+audioEl.play().catch(function(){});
+}catch(e){}
+}
+function findZhVoice(vs,lang){
+var lang2=String(lang).toLowerCase();
+var pref=/google|sinji|tingting|meijia|premium|enhanced|natural|better/i;
+var best=null,i,j;
+for(i=0;i<vs.length;i++){
+var vl=String(vs[i].lang||"").replace("_","-").toLowerCase();
+if(vl.indexOf(lang2)===0&&pref.test(String(vs[i].name||""))){best=vs[i];break;}
+}
+if(!best){for(j=0;j<vs.length;j++){var vl2=String(vs[j].lang||"").replace("_","-").toLowerCase();if(vl2.indexOf(lang2)===0){best=vs[j];break;}}}
+return best;
+}
+function speakZhBrowser(text,lang,fb){
+if(!("speechSynthesis" in window)){if(fb)fb();return;}
+try{
+var vs=speechSynthesis.getVoices()||[];
+var best=vs.length?findZhVoice(vs,lang):null;
+if(vs.length&&!best){if(fb)fb();return;}
+speechSynthesis.cancel();
+var u=new SpeechSynthesisUtterance(text);
+u.lang=lang;u.rate=0.92;
+if(best)u.voice=best;
+if(fb)u.onerror=function(){u.onerror=null;fb();};
+speechSynthesis.speak(u);
+if(fb&&!vs.length){setTimeout(function(){if(!speechSynthesis.speaking&&!speechSynthesis.pending)fb();},1500);}
+}catch(e){if(fb)fb();}
+}
+function speakZh(text,dialect){
+var lang=dialect==="yue"?"zh-HK":"zh-CN";
+var langSrv=dialect==="yue"?"zh_HK":"zh_CN";
+var prefs=dialect==="yue"?[/sinji/i]:[/tingting|lili|stella|meiyu|meijia/i];
+var alts=dialect==="yue"?[]:["zh_TW"];
+var spoken=dialect==="cmn"?toSimp(text):text;
+fetchSrvVoices().then(function(list){
+var vn=pickSrvZhVoice(list,langSrv,prefs,alts);
+var afterSrv=function(){speakZhBrowser(spoken,lang,function(){speakZhGoogle(spoken,lang);});};
+if(vn){speakZhLocal(spoken,vn,afterSrv);}
+else{afterSrv();}
+});
+}
+try{if("speechSynthesis" in window)speechSynthesis.getVoices();}catch(e){}
 $("btnSpeakYue").addEventListener("click",function(ev){ev.stopPropagation();var t=curSentZh||curMeanZh;if(t)speakZh(t,"yue");});
 $("btnSpeakPutong").addEventListener("click",function(ev){ev.stopPropagation();var t=curSentZh||curMeanZh;if(t)speakZh(t,"cmn");});
 $("btnSpeakYueF").addEventListener("click",function(ev){ev.stopPropagation();if(curMeanZh)speakZh(curMeanZh,"yue");});
@@ -11481,6 +11608,202 @@ $("fileInput").addEventListener("change",function(ev){var f=ev.target.files[0];i
 document.addEventListener("keydown",function(ev){if(ev.target.tagName==="INPUT"||ev.target.tagName==="SELECT")return;if($("helpModal").classList.contains("open")){if(ev.key==="Escape")$("helpModal").classList.remove("open");return;}if(ev.code==="Space"){ev.preventDefault();if(session)flip();return;}if(ev.key==="ArrowLeft"){if(session)nav(-1);return;}
 if(ev.key==="ArrowRight"){if(session)nav(1);return;}
 if(ev.key==="s"||ev.key==="S"){if(session){var w=$("cardWord").textContent;if(w&&w!=="—")speak(w,0.92);}return;}if(flipped){if(ev.key==="1")rate("again");else if(ev.key==="2")rate("hard");else if(ev.key==="3")rate("good");else if(ev.key==="4")rate("easy");}});
+// ===== AI 口說教練 =====
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var micLangVar="en-US";
+try{micLangVar=localStorage.getItem("micLang")||"en-US";}catch(e){}
+var rec=null,recActive=false;
+var NEGS=["not","no","never","none","nobody","nothing","neither","nor","without","doesnt","dont","didnt","isnt","arent","wasnt","werent","wont","cant","cannot","couldnt","shouldnt","wouldnt","hasnt","havent","hadnt"];
+function normW(w){return String(w).toLowerCase().replace(/[^a-z]/g,"");}
+function isNegW(w){return NEGS.indexOf(normW(w))>=0;}
+function levA(a,b){var n=a.length,m=b.length;if(!n)return m;if(!m)return n;var pv=[],cv=[],i,j;for(j=0;j<=m;j++)pv[j]=j;for(i=1;i<=n;i++){cv[0]=i;for(j=1;j<=m;j++){cv[j]=Math.min(pv[j]+1,cv[j-1]+1,pv[j-1]+(a[i-1]===b[j-1]?0:1));}var t=pv;pv=cv;cv=t;}return pv[m];}
+function scoreSpeech(target,spoken){
+var T=String(target).match(/[A-Za-z']+/g)||[],S=String(spoken).match(/[A-Za-z']+/g)||[];
+var n=T.length,m=S.length;if(!n)return null;
+var dp=[],bt=[],i,j;
+for(i=0;i<=n;i++){dp[i]=[i];bt[i]=["D"];}
+for(j=1;j<=m;j++){dp[0][j]=j;bt[0][j]="I";}
+for(i=1;i<=n;i++){for(j=1;j<=m;j++){
+var cost=normW(T[i-1])===normW(S[j-1])?0:1;
+var sb=dp[i-1][j-1]+cost,dl=dp[i-1][j]+1,ins=dp[i][j-1]+1;
+if(sb<=dl&&sb<=ins){dp[i][j]=sb;bt[i][j]=cost?"S":"M";}
+else if(dl<=ins){dp[i][j]=dl;bt[i][j]="D";}
+else{dp[i][j]=ins;bt[i][j]="I";}
+}}
+var mk=[],ex=[],i2=n,j2=m;
+for(i=0;i<n;i++)mk[i]=null;
+while(i2>0||j2>0){
+var op=(i2>0&&j2>0)?bt[i2][j2]:(i2>0?"D":"I");
+if(op==="M"){mk[i2-1]={t:"M",s:S[j2-1]};i2--;j2--;}
+else if(op==="S"){mk[i2-1]={t:"S",s:S[j2-1]};i2--;j2--;}
+else if(op==="D"){mk[i2-1]={t:"D"};i2--;}
+else{ex.push(S[j2-1]);j2--;}
+}
+ex.reverse();
+var per=10/n,lost=0,negPen=0,k;
+for(k=0;k<n;k++){
+if(!mk[k]||mk[k].t==="M")continue;
+if(mk[k].t==="D"){lost+=per;if(isNegW(T[k]))negPen+=3.5;}
+else{var aW=normW(T[k]),bW=normW(mk[k].s||"");var mxL=Math.max(aW.length,bW.length,1);var dv=levA(aW,bW);
+if(dv/mxL<=0.3){lost+=per/2;}else{lost+=per;}
+if(isNegW(T[k])!==isNegW(mk[k].s||""))negPen+=3.5;}
+}
+for(k=0;k<ex.length;k++){lost+=per;if(isNegW(ex[k]))negPen+=3.5;}
+var sc=Math.max(0,10-lost-negPen);
+return{score:Math.round(sc*10)/10,mk:mk,ex:ex,lost:Math.round(lost*10)/10,negPen:negPen,n:n};
+}
+function resetCoach(){if(recActive){abortRec();}var cp=$("coachPanel");if(cp)cp.classList.remove("on");$("recText").textContent="";$("markedSent").innerHTML="";$("scoreLine").textContent="";$("coachVerdict").textContent="";}
+function verdictFor(sc){if(sc>=9.5)return "滿分級口說！發音清晰流利 🎯";if(sc>=8)return "非常好，只差一兩個小地方 ✨";if(sc>=6)return "大致正確，留意紅色標記的字 👀";if(sc>=4)return "有明顯漏字或錯字，再試一次 💪";return "建議先聽例句發音，再跟住練 🎧";}
+function zhChars(s){var t=String(s||""),out="",i;for(i=0;i<t.length;i++){if(hasCJK(t.charAt(i)))out+=t.charAt(i);}return out;}
+function scoreZh(target,spoken){
+var T=zhChars(toSimp(target)),S=zhChars(toSimp(spoken));
+if(!T)return null;
+var n=T.length;
+if(!S)return {score:0,miss:n,n:n};
+var d=levA(T,S);
+var acc=1-d/Math.max(n,S.length,1);
+if(acc<0)acc=0;
+return {score:Math.round(acc*100)/10,miss:d,n:n};
+}
+function handleCoach(t){
+if(/^zh/i.test(micLangVar)){
+var targetZh=curSentZh||curMeanZh;
+var resz=targetZh?scoreZh(targetZh,t):null;
+if(!resz){toast("此卡無中文例句");return;}
+$("recText").textContent="你念了："+t;
+var tgtZ=zhChars(toSimp(targetZh));
+var saidZ=zhChars(toSimp(t));
+var htmlz="",ci;
+for(ci=0;ci<tgtZ.length;ci++){
+var chZ=tgtZ.charAt(ci);
+htmlz+=saidZ.indexOf(chZ)>=0?'<span class="w-ok">'+esc(chZ)+"</span> ":'<span class="w-bad">'+esc(chZ)+"</span> ";
+}
+$("markedSent").innerHTML=htmlz;
+
+$("scoreLine").textContent="得分 "+resz.score+" / 10 ｜ 相差 "+resz.miss+" 字";
+$("coachVerdict").textContent=verdictFor(resz.score);
+$("coachPanel").classList.add("on");
+return;
+}
+var res=scoreSpeech(curSent,t);
+if(!res)return;
+$("recText").textContent="你念了："+t;
+var TW=curSent.match(/[A-Za-z']+/g)||[];
+var html2="",k;
+for(k=0;k<res.n;k++){
+var w=TW[k]||"";
+var bad=res.mk[k]&&res.mk[k].t!=="M";
+html2+=bad?'<span class="w-bad">'+esc(w)+"</span> ":'<span class="w-ok">'+esc(w)+"</span> ";
+}
+for(k=0;k<res.ex.length;k++)html2+='<span class="w-x">+'+esc(res.ex[k])+"</span> ";
+$("markedSent").innerHTML=html2;
+var negS=res.negPen>0?" ｜ ⚠️ 句意反轉 −"+res.negPen:"";
+$("scoreLine").textContent="得分 "+res.score+" / 10 ｜ 錯誤扣 "+res.lost+negS;
+$("coachVerdict").textContent=verdictFor(res.score);
+$("coachPanel").classList.add("on");
+}
+function setMicUI(on){var b=document.querySelector(".micx");if(!b)return;if(on){b.classList.add("rec");b.textContent="🔴";}else{b.classList.remove("rec");b.textContent="🎤";}}
+var recFinal="",recInterim="",recHadSpeech=false,recRestarts=0,recSilT=null,recMaxT=null;
+var REC_SIL_AFTER=6000,REC_SIL_FIRST=15000,REC_MAX_MS=60000;
+var REC_SIL_DONE=2000;
+function recJoined(){return (recFinal+" "+recInterim).replace(/\s+/g," ").trim();}
+function clearRecTimers(){if(recSilT){clearTimeout(recSilT);recSilT=null;}if(recMaxT){clearTimeout(recMaxT);recMaxT=null;}}
+function recCoverage(){
+try{
+var joined=recJoined();
+if(!joined)return 0;
+if(/^zh/i.test(micLangVar)){
+var target=zhChars(toSimp(curSentZh||curMeanZh||""));
+var said=zhChars(toSimp(joined));
+if(!target.length)return 0;
+var hit=0;
+for(var i=0;i<target.length;i++){if(said.indexOf(target.charAt(i))>=0)hit++;}
+return target.length?hit/target.length:0;
+}
+var TW=(curSent||"").match(/[A-Za-z']+/g)||[];
+if(!TW.length)return 0;
+var SW=joined.toLowerCase().match(/[A-Za-z']+/g)||[];
+var seen={};
+for(var k=0;k<SW.length;k++){seen[normW(SW[k])]=1;}
+var hit2=0;
+for(var j=0;j<TW.length;j++){if(seen[normW(TW[j])])hit2++;}
+return TW.length?hit2/TW.length:0;
+}catch(e){return 0;}
+}
+function recPunctDone(){
+var t=recFinal.replace(/\s+/g,"");
+if(!t.length)return false;
+var last=t.charAt(t.length-1);
+return ".!?\u2026\u3002\uFF01\uFF1F".indexOf(last)>=0;
+}
+function recStopReady(){
+try{
+var joined=recJoined();
+if(!joined)return false;
+if(recPunctDone())return true;
+if(/^zh/i.test(micLangVar))return recCoverage()>=0.95;
+return recCoverage()>=0.9;
+}catch(e){return false;}
+}
+function armRecSil(){if(recSilT)clearTimeout(recSilT);var d=recHadSpeech?(recStopReady()?REC_SIL_DONE:REC_SIL_AFTER):REC_SIL_FIRST;recSilT=setTimeout(function(){if(recActive)finishRec();},d);}
+function finishRec(){
+clearRecTimers();
+if(recInterim){recFinal+=recInterim+" ";recInterim="";}
+var t=recJoined();
+recActive=false;setMicUI(false);
+var r=rec;rec=null;
+try{if(r)r.stop();}catch(e){}
+if(t){handleCoach(t);}else{toast("未聽到內容，請再試一次");}
+}
+function abortRec(){
+clearRecTimers();
+recActive=false;setMicUI(false);
+var r=rec;rec=null;
+try{if(r)r.stop();}catch(e){}
+}
+function startRec(){
+if(!SR){toast("此瀏覽器不支援語音辨識，請改用 Chrome／Edge");return;}
+if(recActive){finishRec();return;}
+var zhMode=/^zh/i.test(micLangVar);
+if(!curSent&&!(zhMode&&(curSentZh||curMeanZh))){toast("此卡無例句");return;}
+recFinal="";recInterim="";recHadSpeech=false;recRestarts=0;
+try{rec=new SR();}catch(e){toast("語音辨識啟動失敗");return;}
+rec.lang=micLangVar;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+rec.onresult=function(ev){
+recInterim="";
+var gotFinal=false;
+for(var i=ev.resultIndex;i<ev.results.length;i++){
+if(ev.results[i].isFinal){recFinal+=ev.results[i][0].transcript+" ";gotFinal=true;}
+else{recInterim+=ev.results[i][0].transcript;}
+}
+if(gotFinal)recRestarts=0;
+if(recFinal||recInterim)recHadSpeech=true;
+var rt=$("recText");
+if(rt)rt.textContent="🎙 "+recJoined();
+armRecSil();
+};
+rec.onerror=function(ev){
+var err=(ev&&ev.error)?ev.error:"";
+if(err==="no-speech"||err==="aborted")return;
+toast("語音辨識："+err);
+};
+rec.onend=function(){
+if(!recActive){setMicUI(false);return;}
+if(recInterim){recFinal+=recInterim+" ";recInterim="";}
+if(recJoined()===""&&recRestarts>=3){finishRec();return;}
+recRestarts++;
+if(recRestarts>25){finishRec();return;}
+try{rec.start();}catch(e){finishRec();}
+};
+recActive=true;setMicUI(true);
+armRecSil();
+recMaxT=setTimeout(function(){if(recActive)finishRec();},REC_MAX_MS);
+var rt0=$("recText");
+if(rt0)rt0.textContent="🎙 錄音中：讀完句子停頓約 2 秒自動評分，或再點一次 🎤 立即評分";
+try{rec.start();}catch(e){recActive=false;setMicUI(false);clearRecTimers();}
+}
+document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest(".micx"):null;if(b){ev.stopPropagation();startRec();}});
+document.addEventListener("change",function(ev){var s=ev.target;if(s&&s.classList&&s.classList.contains("miclangx")){micLangVar=s.value;try{localStorage.setItem("micLang",micLangVar);}catch(e){}}});
 initDeck();showHome();
 })();
 </script>
